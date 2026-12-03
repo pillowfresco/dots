@@ -1,5 +1,7 @@
 # dots
 
+### ▶ [Play it in your browser: pillowfresco.github.io/dots](https://pillowfresco.github.io/dots/)
+
 **Read numbers as dice faces that grow by rules.**
 
 `dots` is a small browser toy built around one idea: numbers above six can be drawn as extensions of dice faces you already know, so you read them by breaking them into familiar pieces instead of counting dot by dot. Seven is a six with a dot in the middle. Thirteen is two sixes with a dot between them. Twenty-one is a full die of sixteen next to a five.
