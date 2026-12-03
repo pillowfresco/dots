@@ -1,0 +1,1319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dot Grammar Game</title>
+<style>
+  :root {
+    --bg: #15171c; --panel: #1e2128; --line: #2c3039; --text: #dcd8cf; --dim: #8a8f99;
+    --accent: #e8c170; --good: #8fcf9a; --bad: #e58b7b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  .hidden { display: none !important; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  /* ---- title ---- */
+  #title { align-items: center; justify-content: center; gap: 18px; padding: 16px; text-align: center; }
+  #title h1 { margin: 0; font-size: 54px; letter-spacing: 0.08em; font-weight: 600; }
+  #title p { margin: 0; color: var(--dim); max-width: 460px; }
+  #titleDice { width: 300px; height: 100px; max-width: 100%; }
+  .menu { display: flex; flex-direction: column; gap: 10px; width: 260px; margin-top: 8px; }
+  .menu button { padding: 12px; font-size: 17px; text-align: left; display: flex; justify-content: space-between; }
+  .menu button small { color: var(--dim); }
+  #titleBest { color: var(--dim); font-size: 13px; min-height: 18px; }
+
+  /* ---- glance ---- */
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; }
+  #gStats { color: var(--dim); font-size: 14px; text-align: center; }
+  #gStats b { color: var(--text); font-weight: 600; }
+  .stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 16px; }
+  #gCanvas { display: block; }
+  #gInfo { text-align: center; min-height: 52px; padding: 4px 16px; }
+  #gInfo .big { font-size: 20px; }
+  #gInfo .rule { color: var(--accent); }
+  #gInfo .sumline, .gcell .sumline { color: var(--text); font-size: 15px; }
+  .gcell .sumline { font-size: 13px; }
+  #gRefs { display: flex; gap: 10px; justify-content: center; align-items: center; min-height: 0; color: var(--dim); font-size: 13px; }
+  .answer { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 6px 16px 4px; }
+  #gInput { width: 200px; font: 24px ui-monospace, Menlo, monospace; text-align: center; padding: 8px;
+    color: var(--text); background: #0f1115; border: 1px solid var(--line); border-radius: 8px; outline: none; }
+  #gInput:focus { border-color: var(--dim); }
+  #gRanges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  #gRanges button { padding: 4px 10px; font-size: 14px; }
+  .hint { text-align: center; color: var(--dim); font-size: 13px; padding: 2px 16px 16px; min-height: 36px; }
+  .good { color: var(--good); } .bad { color: var(--bad); }
+
+  .overlay { position: absolute; inset: 0; background: rgba(10,11,14,0.86); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; width: 100%; max-width: 420px; }
+  .card h2 { margin: 0 0 12px; font-size: 22px; }
+  .stats { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin-bottom: 14px; }
+  .stats span:nth-child(even) { text-align: right; font-weight: 600; }
+  .missed { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0 16px; color: var(--dim); font-size: 13px; }
+  .missed div { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; }
+
+  #gSettings { position: fixed; top: 52px; right: 12px; width: 320px; max-width: calc(100% - 24px);
+    max-height: calc(100% - 64px); overflow: auto; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 14px; z-index: 5; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+  #gSettings h3 { margin: 0 0 10px; font-size: 15px; }
+  #gSettings h4 { margin: 14px 0 8px; font-size: 13px; color: var(--dim); font-weight: 600; }
+  .styles { display: flex; flex-direction: column; gap: 8px; }
+  .styleopt { display: flex; align-items: center; gap: 10px; text-align: left; padding: 6px 8px; }
+  .styleopt.on { border-color: var(--accent); }
+  .styleopt small { display: block; color: var(--dim); font-size: 12px; }
+  .ghead { grid-column: 1 / -1; margin: 10px 0 0; font-size: 15px; }
+  .ghead small { color: var(--dim); font-weight: 400; }
+  .ctl { margin-bottom: 12px; font-size: 13px; }
+  .ctl label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .ctl input[type=range] { width: 100%; }
+  .ctl .val { color: var(--dim); font-variant-numeric: tabular-nums; }
+
+  /* ---- drift ---- */
+  #drift { background: #0a0c10; cursor: default; }
+  #dCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .dctl { position: absolute; color: #9aa4b4; opacity: 0.75; transition: opacity 0.8s ease; font-size: 14px; }
+  .dctl:hover { opacity: 1; }
+  .dctl button { background: rgba(30,35,45,0.8); border: 1px solid #3a4250; color: #c3cad6; padding: 7px 14px; font-size: 14px; }
+  #dBack { top: 14px; left: 14px; }
+  #dOpts { bottom: 14px; right: 14px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 28px);
+    background: rgba(20,24,31,0.75); border: 1px solid #2c3340; border-radius: 10px; padding: 8px 14px; }
+  #dOpts input[type=range] { width: 130px; accent-color: #8a9bb5; }
+  #dOpts select { font: inherit; background: #151a22; color: #c3cad6; border: 1px solid #3a4250; border-radius: 6px; padding: 2px 4px; }
+  #dOpts input[type=checkbox] { accent-color: #8a9bb5; width: 16px; height: 16px; }
+  #dOpts label { display: flex; gap: 5px; align-items: center; }
+
+  /* ---- gallery ---- */
+  #gallery { overflow: auto; }
+  #gallery .bar { position: sticky; top: 0; background: var(--bg); z-index: 2; border-bottom: 1px solid var(--line); }
+  #galNote { color: var(--dim); font-size: 13px; padding: 10px 16px 0; }
+  #galGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; padding: 16px; }
+  .gcell { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .gcell .lbl { font-size: 13px; text-align: center; word-break: break-word; }
+  .gcell .lbl b { font-size: 16px; }
+  .gcell .err { color: var(--bad); font-size: 12px; text-align: center; }
+  .gcell.bad { border-color: var(--bad); }
+  .gcell.wide { grid-column: span 2; }
+</style>
+</head>
+<body>
+
+<!-- ============================ TITLE ============================ -->
+<div id="title" class="screen">
+  <canvas id="titleDice"></canvas>
+  <h1>dots</h1>
+  <p>Read numbers as dice faces that grow by rules.</p>
+  <div class="menu">
+    <button data-go="glance">Glance <small>1</small></button>
+    <button data-go="drift">Drift <small>2</small></button>
+    <button data-go="gallery">Gallery <small>3</small></button>
+    <button id="titleSettings">Settings <small>4</small></button>
+  </div>
+  <div id="titleBest"></div>
+</div>
+
+<!-- ============================ GLANCE ============================ -->
+<div id="glance" class="screen hidden">
+  <div class="bar">
+    <button id="gBack">← Title</button>
+    <div id="gStats"></div>
+    <button id="gGear">Settings</button>
+  </div>
+  <div class="stage" id="gStage"><canvas id="gCanvas"></canvas></div>
+  <div id="gInfo"></div>
+  <div id="gRefs"></div>
+  <div class="answer">
+    <input id="gInput" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Your answer">
+    <div id="gRanges"></div>
+  </div>
+  <div class="hint" id="gHint"></div>
+
+
+  <div id="gSummary" class="overlay hidden">
+    <div class="card">
+      <h2>Round complete</h2>
+      <div class="stats" id="sumStats"></div>
+      <div id="sumMissedLbl" style="font-size:13px">Missed most</div>
+      <div class="missed" id="sumMissed"></div>
+      <div class="row"><button id="sumTitle">Title (Esc)</button><button id="sumAgain">Play again (Enter)</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="gSettings" class="hidden"></div>
+
+<!-- ============================ DRIFT ============================ -->
+<div id="drift" class="screen hidden">
+  <canvas id="dCanvas"></canvas>
+  <div class="dctl" id="dBack"><button id="dBackBtn">← Title</button></div>
+  <div class="dctl" id="dOpts">
+    <label>pace <input type="range" id="dPace" min="2" max="20" step="0.5"> <span id="dPaceVal"></span></label>
+    <label><input type="checkbox" id="dBreathe"> breathe</label>
+    <label><input type="checkbox" id="dLabels"> labels</label>
+    <label>past 30 <select id="dStyle"><option value="dice">more dice</option><option value="mega">mega dots</option><option value="color">color dots</option></select></label>
+  </div>
+</div>
+
+<!-- ============================ GALLERY ============================ -->
+<div id="gallery" class="screen hidden">
+  <div class="bar"><button id="galBack">← Title</button><div>Gallery</div><div style="width:70px"></div></div>
+  <div id="galNote"></div>
+  <div id="galGrid"></div>
+</div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+ * 1. GRAMMAR RULES  —  EDIT HERE, then reload. The Gallery shows the result.
+ * =====================================================================
+ *
+ * Each number maps to a rule expression. Available rules:
+ *
+ *   die(n)              standard die face, n = 1..6 (pip slots in DIE_FACES below)
+ *   grid(rows, cols)    evenly spaced rows x cols, centered
+ *   center(F)           face F plus one dot in the middle (error if occupied)
+ *   pair(A, B)          face A on the left half, face B on the right half
+ *   stack(A, B)         face A on the top half, face B on the bottom half
+ *   quad(A, B, C, D)    four faces in quadrants: top-left, top-right, bottom-left, bottom-right
+ *   minus(F, corner)    face F with the dot nearest a corner removed (tl, tr, bl, br, c)
+ *   dice(A, B, ...)     separate dice side by side, read as a sum (only at the top level)
+ *   mega(F)             face F where every dot is a "mega dot" worth LOOK.MEGA (mega(5) = 100)
+ *
+ * A face argument (F, A, B...) is either a nested rule or a bare number,
+ * which means "the face for that number" (so "center(6)" = 6 plus a center dot).
+ * Numbers with no entry here (including everything above 30, used by Drift)
+ * are generated by autoRule() further down.
+ * If a rule makes the wrong number of dots, the Gallery marks it in red.
+ */
+const RULES = {
+  1:  'die(1)',
+  2:  'die(2)',
+  3:  'die(3)',
+  4:  'die(4)',
+  5:  'die(5)',
+  6:  'die(6)',
+  7:  'center(6)',          // seed: the "H". alt: pair(3,4)
+  8:  'grid(2,4)',          // seed: two rows of 4. alt: pair(4,4), stack(4,4)
+  9:  'grid(3,3)',          // alt: center(8)
+  10: 'pair(5,5)',          // alt: stack(5,5)
+  11: 'center(pair(5,5))',  // reads as 10 + 1, like 7 = 6 + 1. alt: pair(5,6)
+  12: 'pair(6,6)',          // alt: grid(3,4), stack(6,6)
+  13: 'center(12)',         // two groups of 6 with a dot in the gap between them. alt: pair(6,7)
+  14: 'pair(7,7)',          // two H's. alt: stack(7,7)
+  15: 'grid(3,5)',          // alt: center(pair(7,7)), pair(7,8)
+  16: 'stack(8,8)',         // two groups of 8; the first full die. alt: grid(4,4), quad(4,4,4,4)
+  // From 17 on, a full die of 16 sits beside a second die that counts up again.
+  // Single-die versions tried earlier: 17 center(16), 18 pair(9,9), 19 minus(20,tr), 20 grid(4,5),
+  // 21 center(20) (seed), 24 quad(6,6,6,6), 25 grid(5,5), 28 quad(7,7,7,7), 30 grid(5,6).
+  17: 'dice(16,1)',
+  18: 'dice(16,2)',
+  19: 'dice(16,3)',
+  20: 'dice(16,4)',
+  21: 'dice(16,5)',
+  22: 'dice(16,6)',
+  23: 'dice(16,7)',
+  24: 'dice(16,8)',
+  25: 'dice(16,9)',
+  26: 'dice(16,10)',
+  27: 'dice(16,11)',
+  28: 'dice(16,12)',
+  29: 'dice(16,13)',
+  30: 'dice(16,14)',
+};
+
+// Pip slots on a 3x3 lattice used by die(n).
+// tl tc tr / ml c mr / bl bc br
+const DIE_FACES = {
+  1: 'c',
+  2: 'tr bl',
+  3: 'tr c bl',
+  4: 'tl tr bl br',
+  5: 'tl tr c bl br',
+  6: 'tl tr ml mr bl br',
+};
+
+// Look and layout knobs for the grammar.
+const LOOK = {
+  GROUP_GAP: 1.35,  // pair/stack/quad: gap between sub-faces, in sub-face widths (bigger = groups read more clearly)
+  STRETCH: 1.6,     // pair/stack: how far a sub-face may stretch to fill its tall/wide half
+  DICE_GAP: 0.14,   // dice(...): gap between separate dice, as a fraction of a die
+  DIE_CAP: 16,      // numbers above this (with no rule) are split into dice of this size
+  MEGA: 20,         // value of one mega dot (Drift past 30, "mega" and "color" styles)
+  PIP_AREA: 0.62,   // fraction of the die occupied by the pip area
+  DOT_SIZE: 0.13,   // normal dot radius, as a fraction of the pip area
+  CROWD: 0.34,      // when crowded, radius = CROWD x closest dot spacing (keeps gaps even)
+};
+/* ======================= end of rule block ======================= */
+
+
+/* =====================================================================
+ * 2. GRAMMAR ENGINE  —  parses rule strings and builds dot lists.
+ * Dots live in a unit pip area [0,1] x [0,1].
+ * ===================================================================== */
+const SLOTS = { tl:[0,0], tc:[.5,0], tr:[1,0], ml:[0,.5], c:[.5,.5], mr:[1,.5], bl:[0,1], bc:[.5,1], br:[1,1] };
+const CORNERS = { tl:[0,0], tr:[1,0], bl:[0,1], br:[1,1], c:[.5,.5] };
+
+// Fit a sub-face into a box by its bounding box, keeping its shape,
+// but letting it stretch up to LOOK.STRETCH along the box's longer side.
+function place(dots, bx, by, bw, bh) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const d of dots) { x0 = Math.min(x0, d.x); y0 = Math.min(y0, d.y); x1 = Math.max(x1, d.x); y1 = Math.max(y1, d.y); }
+  const fw = x1 - x0, fh = y1 - y0, u = Math.min(bw, bh), S = LOOK.STRETCH;
+  let sx = fw > 1e-6 ? Math.min(bw / fw, u * S) : Infinity;
+  let sy = fh > 1e-6 ? Math.min(bh / fh, u * S) : Infinity;
+  if (sx === Infinity) sx = sy === Infinity ? u : sy;
+  if (sy === Infinity) sy = sx;
+  if (sx > sy * S) sx = sy * S;
+  if (sy > sx * S) sy = sx * S;
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  return dots.map(d => ({ x: bx + bw / 2 + (d.x - mx) * sx, y: by + bh / 2 + (d.y - my) * sy }));
+}
+
+// Uniformly rescale so the bounding box fills [0,1] on its longer side, centered.
+function normalize(dots) {
+  if (!dots.length) return dots;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const d of dots) { x0 = Math.min(x0, d.x); y0 = Math.min(y0, d.y); x1 = Math.max(x1, d.x); y1 = Math.max(y1, d.y); }
+  const w = x1 - x0, h = y1 - y0, m = Math.max(w, h);
+  const s = m > 1e-9 ? 1 / m : 1;
+  return dots.map(d => ({ x: 0.5 + (d.x - (x0 + x1) / 2) * s, y: 0.5 + (d.y - (y0 + y1) / 2) * s }));
+}
+
+const OPS = {
+  die: { sig: ['int'], fn(n) {
+    if (!DIE_FACES[n]) throw new Error('die(' + n + ') must be 1..6');
+    return DIE_FACES[n].split(/\s+/).map(k => ({ x: SLOTS[k][0], y: SLOTS[k][1] }));
+  }},
+  grid: { sig: ['int', 'int'], fn(r, c) {
+    if (r < 1 || c < 1) throw new Error('grid needs rows, cols >= 1');
+    const s = 1 / Math.max(r - 1, c - 1, 1), out = [];
+    for (let i = 0; i < r; i++) for (let j = 0; j < c; j++)
+      out.push({ x: 0.5 - (c - 1) * s / 2 + j * s, y: 0.5 - (r - 1) * s / 2 + i * s });
+    return out;
+  }},
+  center: { sig: ['face'], fn(f) {
+    if (f.some(d => Math.hypot(d.x - .5, d.y - .5) < 0.03)) throw new Error('center is already occupied');
+    return f.concat([{ x: .5, y: .5 }]);
+  }},
+  // Sub-faces are 1 unit wide with a LOOK.GROUP_GAP gap between them, then the whole is rescaled.
+  pair: { sig: ['face', 'face'], fn(a, b) {
+    const g = LOOK.GROUP_GAP;
+    return normalize(place(a, 0, 0, 1, 2).concat(place(b, 1 + g, 0, 1, 2)));
+  }},
+  stack: { sig: ['face', 'face'], fn(a, b) {
+    const g = LOOK.GROUP_GAP;
+    return normalize(place(a, 0, 0, 2, 1).concat(place(b, 0, 1 + g, 2, 1)));
+  }},
+  quad: { sig: ['face', 'face', 'face', 'face'], fn(a, b, c, d) {
+    const k = 1 + LOOK.GROUP_GAP;
+    return normalize([].concat(place(a, 0, 0, 1, 1), place(b, k, 0, 1, 1), place(c, 0, k, 1, 1), place(d, k, k, 1, 1)));
+  }},
+  // Separate dice. Returns a list of dice instead of one dot list.
+  mega: { sig: ['face'], fn(f) { return f.map(d => ({ x: d.x, y: d.y, w: LOOK.MEGA })); } },
+  dice: { sig: ['dice*'], multi: true, fn(...lists) { return [].concat(...lists); } },
+  minus: { sig: ['face', 'corner'], fn(f, corner) {
+    const p = CORNERS[corner];
+    if (!p) throw new Error('unknown corner "' + corner + '"');
+    let best = -1, bd = Infinity;
+    f.forEach((d, i) => { const dd = Math.hypot(d.x - p[0], d.y - p[1]); if (dd < bd) { bd = dd; best = i; } });
+    return f.filter((_, i) => i !== best);
+  }},
+};
+
+// Rule used for any number missing from RULES (all of Drift past 30).
+// Above DIE_CAP: more and more dice. Otherwise four near-equal faces in a quad.
+function autoRule(n) {
+  if (n <= 6) return 'die(' + n + ')';
+  // Past one full die: dice of DIE_CAP plus a remainder die (e.g. 40 = dice(16,16,8)).
+  // Drift styles past 30 (picked in Drift): 'dice' = more dice of 16,
+  // 'mega' / 'color' = mega dots worth 20 on the first die, then the remainder on normal dice.
+  if (n > 30 && bigStyle !== 'dice') {
+    const M = LOOK.MEGA, m = Math.floor(n / M), rest = n % M, parts = [];
+    for (let k = 0; k < Math.floor(m / LOOK.DIE_CAP); k++) parts.push(`mega(${LOOK.DIE_CAP})`);
+    if (m % LOOK.DIE_CAP) parts.push(`mega(${m % LOOK.DIE_CAP})`);
+    if (rest > LOOK.DIE_CAP) parts.push(LOOK.DIE_CAP, rest - LOOK.DIE_CAP); else if (rest) parts.push(rest);
+    return `dice(${parts.join(',')})`;
+  }
+  if (n > LOOK.DIE_CAP) {
+    const parts = Array(Math.floor(n / LOOK.DIE_CAP)).fill(LOOK.DIE_CAP);
+    if (n % LOOK.DIE_CAP) parts.push(n % LOOK.DIE_CAP);
+    return `dice(${parts.join(',')})`;
+  }
+  const q = Math.floor(n / 4), r = n % 4;
+  if (r === 1) return `center(quad(${q},${q},${q},${q}))`;
+  const p = [q, q, q, q];
+  const order = r === 2 ? [0, 3] : [0, 1, 2];   // spread extras diagonally for balance
+  for (let i = 0; i < r; i++) p[order[i]]++;
+  return `quad(${p.join(',')})`;
+}
+
+function parseRule(src) {
+  const toks = src.match(/[A-Za-z_]+|\d+|[(),]/g) || [];
+  if (toks.join('') !== src.replace(/\s+/g, '')) throw new Error('unexpected characters');
+  let i = 0;
+  function expr() {
+    const t = toks[i++];
+    if (t == null) throw new Error('rule ends early');
+    if (/^\d+$/.test(t)) return { num: +t };
+    if (/^[A-Za-z_]+$/.test(t)) {
+      if (toks[i] !== '(') return { ident: t };
+      i++;
+      const args = [];
+      if (toks[i] !== ')') { args.push(expr()); while (toks[i] === ',') { i++; args.push(expr()); } }
+      if (toks[i++] !== ')') throw new Error('missing )');
+      return { op: t, args };
+    }
+    throw new Error('unexpected "' + t + '"');
+  }
+  const ast = expr();
+  if (i !== toks.length) throw new Error('extra text after rule');
+  return ast;
+}
+
+// Every value is a list of dice (each die is a dot list). Most rules work on one die.
+function evalAst(ast, refs) {
+  if (ast.num != null) { refs.add(ast.num); return buildFace(ast.num).dice; }
+  if (ast.ident) throw new Error('"' + ast.ident + '" is not a rule');
+  const op = OPS[ast.op];
+  if (!op) throw new Error('unknown rule "' + ast.op + '"');
+  const variadic = op.sig[0] === 'dice*';
+  if (!variadic && ast.args.length !== op.sig.length) throw new Error(ast.op + ' takes ' + op.sig.length + ' arguments');
+  if (variadic && !ast.args.length) throw new Error(ast.op + ' needs at least one face');
+  const vals = ast.args.map((a, k) => {
+    const t = variadic ? 'dice*' : op.sig[k];
+    if (t === 'int') { if (a.num == null) throw new Error(ast.op + ': argument ' + (k + 1) + ' must be a number'); return a.num; }
+    if (t === 'corner') { if (!a.ident) throw new Error(ast.op + ': argument ' + (k + 1) + ' must be a corner'); return a.ident; }
+    const v = evalAst(a, refs);
+    if (t === 'dice*') return v;
+    if (v.length !== 1) throw new Error(ast.op + ' cannot take a multi-die face; use dice(...) at the top');
+    return v[0];
+  });
+  const out = op.fn(...vals);
+  return op.multi ? out : [out];
+}
+
+let bigStyle = 'dice';   // how numbers past 30 are summed: 'dice' | 'mega' | 'color' (set in Settings)
+const STYLE_NAMES = { dice: 'More dice', mega: 'Mega dots', color: 'Color dots' };
+const STYLE_HELP = {
+  dice: 'Every 16 fills another die.',
+  mega: 'A ringed dot is worth ' + LOOK.MEGA + '. 100 is a mega 5.',
+  color: 'An amber dot is worth ' + LOOK.MEGA + '. 100 is five amber dots.',
+};
+const faceKey = n => n > 30 ? n + ':' + bigStyle : n;   // faces past 30 depend on the style
+// Build a face in a given style without changing the current one.
+function withStyle(st, fn) { const old = bigStyle; bigStyle = st; try { return fn(); } finally { bigStyle = old; } }
+
+// How a multi-die face adds up, e.g. "16 + 5" or "6×20 + 10". Empty for a single plain die.
+function sumText(face) {
+  if (face.dice.length === 1 && !face.dice[0].some(d => d.w > 1)) return '';
+  const parts = face.dice.map(die => {
+    const megas = die.filter(d => d.w > 1).length;
+    return megas ? megas + '×' + LOOK.MEGA : String(die.length);
+  });
+  // Shorten runs of 3+ identical dice: 16 + 16 + 16 + 4 -> 3×16 + 4
+  const out = [];
+  for (let i = 0; i < parts.length;) {
+    let j = i; while (j < parts.length && parts[j] === parts[i]) j++;
+    out.push(j - i >= 3 && !parts[i].includes('×') ? (j - i) + '×' + parts[i] : parts.slice(i, j).join(' + '));
+    i = j;
+  }
+  return out.join(' + ');
+}
+const faceCache = new Map();
+const building = new Set();
+
+// Returns { n, rule, dice:[dots...], dots (flat, each with die index d), refs, auto, error, minDist }.
+function buildFace(n) {
+  const key = faceKey(n);
+  if (faceCache.has(key)) return faceCache.get(key);
+  if (building.has(key)) throw new Error('rule loop through ' + n);
+  building.add(key);
+  const src = RULES[n] || autoRule(n);
+  let face;
+  try {
+    const refs = new Set();
+    const dice = evalAst(parseRule(src), refs).map(die => die.map(d => ({ x: d.x, y: d.y, w: d.w || 1 })));
+    const dots = [].concat(...dice.map((die, k) => die.map(d => ({ x: d.x, y: d.y, w: d.w, d: k }))));
+    face = { n, rule: src, dice, dots, refs: [...refs], auto: !RULES[n], error: null };
+    const total = dots.reduce((t, d) => t + d.w, 0);
+    if (total !== n) face.error = 'makes ' + total + ', not ' + n;
+  } catch (e) {
+    // Fallback so the app keeps running: a plain grid, flagged in the Gallery.
+    const c = Math.ceil(Math.sqrt(n));
+    const die = OPS.grid.fn(Math.ceil(n / c), c).slice(0, n);
+    face = { n, rule: src, dice: [die], dots: die.map(d => ({ x: d.x, y: d.y, w: 1, d: 0 })), refs: [], auto: !RULES[n], error: e.message };
+  } finally {
+    building.delete(key);
+  }
+  face.minDist = Math.min(...face.dice.map(minDistance));   // same dot size on every die
+  face.style = n > 30 ? bigStyle : 'dice';
+  face.sum = sumText(face);
+  faceCache.set(key, face);
+  return face;
+}
+
+function minDistance(dots) {
+  let m = Infinity;
+  for (let i = 0; i < dots.length; i++) for (let j = i + 1; j < dots.length; j++)
+    m = Math.min(m, Math.hypot(dots[i].x - dots[j].x, dots[i].y - dots[j].y));
+  return m;
+}
+
+/* =====================================================================
+ * 3. RENDERING  —  draws faces inside a rounded-square die.
+ * ===================================================================== */
+const THEME = {
+  light: { body: '#f2eee5', edge: '#d6cfbf', dot: '#1d1f25', mega: '#b8741a' },
+  ghost: { body: 'rgba(242,238,229,0.06)', edge: 'rgba(242,238,229,0.12)', dot: '#1d1f25' },
+};
+
+// Dot radius as a fraction of the pip area: constant until crowding forces it down.
+function dotFrac(face) {
+  return Math.min(LOOK.DOT_SIZE, LOOK.CROWD * face.minDist);
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function dot(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+
+function drawDieBody(ctx, size, th, minLine = 1) {
+  roundRect(ctx, -size / 2, -size / 2, size, size, size * 0.17);
+  ctx.fillStyle = th.body; ctx.fill();
+  ctx.lineWidth = Math.max(minLine, size * 0.012); ctx.strokeStyle = th.edge; ctx.stroke();
+}
+
+// Arrange k dice to fit a W x H box (centered on 0,0). Returns die size and centers.
+// slots > k reserves room for more dice (Drift uses this so dice don't resize every time one is added).
+function diceLayout(k, W, H, slots = k) {
+  if (slots <= 1) return { s: Math.min(W, H), pos: [[0, 0]] };
+  const g = LOOK.DICE_GAP;
+  let best = null;
+  for (let rows = 1; rows <= slots; rows++) {
+    const cols = Math.ceil(slots / rows);
+    if (rows > 1 && (rows - 1) * cols >= k) continue;   // don't leave whole rows empty
+    const sz = Math.min(W / (cols + (cols - 1) * g), H / (rows + (rows - 1) * g));
+    if (!best || sz > best.s + 1e-9) best = { s: sz, rows, cols };
+  }
+  const { s: sz, rows, cols } = best, step = sz * (1 + g), pos = [];
+  for (let i = 0; i < k; i++) {
+    const rr = Math.floor(i / cols), inRow = Math.min(cols, k - rr * cols);
+    pos.push([(i % cols - (inRow - 1) / 2) * step, (rr - (rows - 1) / 2) * step]);
+  }
+  return { s: sz, pos };
+}
+
+// o: { theme, rot, maxW (box width, default size), jitter:[[dx,dy]...] (pip units), smudge:{i, dx, dy}, noDots }
+function drawFace(ctx, face, cx, cy, size, o = {}) {
+  const th = o.theme || THEME.light;
+  const L = diceLayout(face ? face.dice.length : 1, o.maxW || size, size);
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (o.rot) ctx.rotate(o.rot);
+  for (const [px, py] of L.pos) { ctx.save(); ctx.translate(px, py); drawDieBody(ctx, L.s, th); ctx.restore(); }
+  if (face && !o.noDots) {
+    const pip = L.s * LOOK.PIP_AREA, r = Math.max(1.2, dotFrac(face) * pip);
+    ctx.fillStyle = th.dot;
+    face.dots.forEach((d, i) => {
+      let x = L.pos[d.d][0] + (d.x - .5) * pip, y = L.pos[d.d][1] + (d.y - .5) * pip;
+      if (o.jitter) { x += o.jitter[i][0] * pip; y += o.jitter[i][1] * pip; }
+      const sm = o.smudge && o.smudge.i === i ? o.smudge : null;
+      if (sm) { x += sm.dx * pip; y += sm.dy * pip; }
+      const mega = d.w > 1 && face.style !== 'dice';
+      ctx.fillStyle = mega && face.style === 'color' ? (th.mega || th.dot) : th.dot;
+      dot(ctx, x, y, r);
+      if (mega && face.style === 'mega') {
+        ctx.strokeStyle = th.dot; ctx.lineWidth = r * 0.32;
+        ctx.beginPath(); ctx.arc(x, y, r * 1.65, 0, Math.PI * 2); ctx.stroke();
+      }
+    });
+  }
+  ctx.restore();
+}
+
+// Size a canvas for crisp HiDPI drawing; returns its 2D context in CSS pixels.
+function fitCanvas(cv, w, h) {
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
+function miniFace(n, size) {
+  const f = buildFace(n), k = f.dice.length;
+  const w = k === 1 ? size : Math.round(size * Math.min(k, 3) * (1 + LOOK.DICE_GAP));
+  const cv = document.createElement('canvas');
+  const ctx = fitCanvas(cv, w, size);
+  drawFace(ctx, f, w / 2, size / 2, size * 0.92, { maxW: w * 0.96 });
+  return cv;
+}
+
+/* =====================================================================
+ * 4. STORAGE  —  localStorage, always wrapped in try/catch.
+ * ===================================================================== */
+const store = {
+  get(k, def) { try { const v = localStorage.getItem(k); return v == null ? def : Object.assign(Array.isArray(def) ? [] : {}, def, JSON.parse(v)); } catch (e) { return def; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
+};
+
+/* =====================================================================
+ * 5. GLANCE  —  skill game.
+ * ===================================================================== */
+const GLANCE_DEFAULTS = {
+  displayMs: 1100, shorten: true,
+  // Degradation starts off so faces are clean and easy to read; turn each on in Settings.
+  jitterOn: false, jitter: 0.5,
+  rotOn: false, rot: 20,
+  smudgeOn: false, smudge: 0.25,
+  ramp: true,
+  rangeAbove: 15, trials: 20, maxNumber: 30,
+};
+const G_CONTROLS = [
+  { key: 'displayMs', label: 'Display time', min: 150, max: 2500, step: 50, fmt: v => v + ' ms' },
+  { key: 'shorten', label: 'Shorten display time as you progress', bool: true },
+  { key: 'jitter', toggle: 'jitterOn', label: 'Positional jitter', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
+  { key: 'rot', toggle: 'rotOn', label: 'Rotation (max)', min: 0, max: 45, step: 1, fmt: v => v + '°' },
+  { key: 'smudge', toggle: 'smudgeOn', label: 'Overlapping dot (chance)', min: 0, max: 1, step: 0.05, fmt: v => Math.round(v * 100) + '%' },
+  { key: 'ramp', label: 'Degradation grows with progress', bool: true },
+  { key: 'rangeAbove', label: 'Range answers above', min: 6, max: 30, step: 1, fmt: v => v },
+  { key: 'trials', label: 'Trials per round', min: 5, max: 50, step: 5, fmt: v => v },
+  { key: 'maxNumber', label: 'Glance goes up to', min: 30, max: 150, step: 10, fmt: v => v },
+];
+const RANGE_MAX_WIDTH = 10;   // ranges wider than this score nothing
+
+const G = {
+  set: store.get('dots.glance.settings.v2', GLANCE_DEFAULTS),
+  prog: store.get('dots.glance.progress', { unlocked: 6 }),
+  best: store.get('dots.glance.best', { score: 0, accuracy: 0 }),
+  phase: 'idle', token: 0, round: null, trial: null, pendingIntro: null,
+  recent: [], sinceUnlock: 0, size: 300,
+};
+const $ = id => document.getElementById(id);
+
+function gLater(ms, fn) { const t = G.token; setTimeout(() => { if (t === G.token) fn(); }, ms); }
+function gCancel() { G.token++; }
+
+function glanceLayout() {
+  const st = $('gStage');
+  G.size = Math.max(120, Math.min(st.clientWidth - 8, st.clientHeight - 8, 460));
+  G.w = Math.max(G.size, Math.min(st.clientWidth - 8, G.size * 2.3));   // room for a second die
+  G.ctx = fitCanvas($('gCanvas'), G.w, G.size);
+  glanceRedraw();
+}
+
+function glanceProgress() { return Math.min(1, Math.max(0, (G.prog.unlocked - 6) / 18)); }
+
+function glanceStart() {
+  gCancel();
+  $('gSummary').classList.add('hidden');
+  G.round = { i: 0, score: 0, results: [] };
+  G.recent = []; G.sinceUnlock = 0;
+  glanceLayout();
+  updateStats();
+  nextTrial();
+}
+
+function updateStats() {
+  const r = G.round || { i: 0, score: 0 };
+  $('gStats').innerHTML = `Score <b>${r.score}</b> · Trial <b>${Math.min(r.i + 1, G.set.trials)}/${G.set.trials}</b> · Numbers <b>1–${G.prog.unlocked}</b> · Best <b>${G.best.score}</b>`;
+}
+
+function pickTarget() {
+  const max = G.prog.unlocked, prev = G.trial && G.trial.target;
+  // Favor the newest number for a while after it is introduced.
+  if (max > 6 && G.sinceUnlock < 8 && Math.random() < 0.35 && prev !== max) return max;
+  const miss = {};
+  for (const r of G.round.results) if (!r.hit) miss[r.target] = (miss[r.target] || 0) + 1;
+  const w = [];
+  let tot = 0;
+  for (let k = 1; k <= max; k++) { const x = k === prev ? 0.2 : 1 + 2 * (miss[k] || 0); w.push(x); tot += x; }
+  let u = Math.random() * tot;
+  for (let k = 1; k <= max; k++) { u -= w[k - 1]; if (u <= 0) return k; }
+  return max;
+}
+
+function makeDegrade(face) {
+  const s = G.set, ramp = s.ramp ? 0.2 + 0.8 * glanceProgress() : 1;
+  const spacing = Math.min(face.minDist, 0.5);
+  const jAmt = s.jitterOn ? s.jitter * ramp : 0;
+  const jitter = face.dots.map(() => {
+    const a = Math.random() * Math.PI * 2, m = Math.random() * jAmt * spacing * 0.35;
+    return [Math.cos(a) * m, Math.sin(a) * m];
+  });
+  const rot = s.rotOn ? (Math.random() * 2 - 1) * s.rot * ramp * Math.PI / 180 : 0;
+  let smudge = null;
+  if (s.smudgeOn && face.dots.length > 1 && Math.random() < s.smudge * ramp) {
+    const i = Math.floor(Math.random() * face.dots.length), d = face.dots[i];
+    {
+      // slide this dot most of the way toward its nearest neighbour so they overlap
+      let j = -1, bd = Infinity;
+      face.dots.forEach((e, k) => { if (k !== i && e.d === d.d) { const dd = Math.hypot(e.x - d.x, e.y - d.y); if (dd < bd) { bd = dd; j = k; } } });
+      const e = face.dots[j];
+      if (e) smudge = { i, kind: 'overlap', dx: (e.x - d.x) * 0.55, dy: (e.y - d.y) * 0.55 };
+    }
+  }
+  return { jitter, rot, smudge };
+}
+
+function displayMs() {
+  const f = G.set.shorten ? Math.max(0.45, 1 - 0.025 * (G.prog.unlocked - 6)) : 1;
+  return Math.round(G.set.displayMs * f);
+}
+
+function glanceRedraw() {
+  const ctx = G.ctx, S = G.size;
+  if (!ctx) return;
+  ctx.clearRect(0, 0, G.w, S);
+  const t = G.trial, c = G.w / 2, cy = S / 2, die = S * 0.86, mw = G.w * 0.96;
+  if (G.phase === 'fix') {
+    ctx.strokeStyle = '#6b707a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(c - 10, cy); ctx.lineTo(c + 10, cy); ctx.moveTo(c, cy - 10); ctx.lineTo(c, cy + 10); ctx.stroke();
+  } else if (G.phase === 'show') {
+    drawFace(ctx, t.face, c, cy, die, { maxW: mw, rot: t.deg.rot, jitter: t.deg.jitter, smudge: t.deg.smudge });
+  } else if (G.phase === 'hidden') {
+    drawFace(ctx, null, c, cy, die, { theme: THEME.ghost });
+  } else if (G.phase === 'feedback' || G.phase === 'intro') {
+    drawFace(ctx, t.face, c, cy, die, { maxW: mw });
+  }
+}
+
+function setRangeUI(on) {
+  const box = $('gRanges');
+  box.innerHTML = '';
+  if (!on) return;
+  const lo0 = G.set.rangeAbove + 1, hi0 = G.prog.unlocked;
+  const step = hi0 - lo0 > 60 ? 10 : 5;
+  for (let a = lo0; a <= hi0; a += step) {
+    const b = Math.min(a + step - 1, hi0);
+    const btn = document.createElement('button');
+    btn.textContent = a === b ? a : a + '–' + b;
+    btn.onclick = () => submitAnswer(a, b);
+    box.appendChild(btn);
+  }
+}
+
+function nextTrial() {
+  gCancel();
+  if (G.pendingIntro) return showIntro(G.pendingIntro);
+  if (G.round.i >= G.set.trials) return showSummary();
+  const target = pickTarget(), face = buildFace(target);
+  const range = target > G.set.rangeAbove;
+  G.trial = { target, face, range, deg: makeDegrade(face), t0: 0 };
+  G.phase = 'fix';
+  $('gInput').value = '';
+  $('gInput').disabled = false;
+  $('gInfo').innerHTML = ''; $('gRefs').innerHTML = '';
+  $('gHint').innerHTML = range
+    ? 'Type a number or a range like <span class="mono">18-22</span> and press Enter, or pick a range. Tighter ranges score more.'
+    : 'Type the number and press Enter.';
+  setRangeUI(range);
+  updateStats();
+  focusInput();
+  glanceRedraw();
+  gLater(450, () => {
+    G.phase = 'show'; G.trial.t0 = performance.now(); glanceRedraw();
+    gLater(displayMs(), () => { if (G.phase === 'show') { G.phase = 'hidden'; glanceRedraw(); } });
+  });
+}
+
+function showIntro(n) {
+  const face = buildFace(n);
+  G.trial = { target: n, face, range: false };
+  G.phase = 'intro';
+  $('gInput').value = ''; $('gInput').disabled = true;
+  setRangeUI(false);
+  $('gInfo').innerHTML = `<div class="big">New number: <b>${n}</b></div>${ruleLines(face)}`;
+  const refs = $('gRefs');
+  refs.innerHTML = '';
+  if (face.refs.length) {
+    refs.appendChild(document.createTextNode('built from'));
+    for (const r of face.refs) refs.appendChild(miniFace(r, 44));
+  }
+  $('gHint').textContent = 'Take your time. Press Enter to continue.';
+  glanceRedraw();
+}
+
+function ruleLines(face) {
+  return `<div class="rule mono">${face.n} = ${face.rule}</div>`
+    + (face.sum ? `<div class="sumline">${face.n} = ${face.sum}</div>` : '');
+}
+
+function parseAnswer(str) {
+  const m = /^\s*(\d+)\s*(?:[-–to ]+\s*(\d+))?\s*$/.exec(str);
+  if (!m) return null;
+  let a = +m[1], b = m[2] != null ? +m[2] : a;
+  if (a > b) [a, b] = [b, a];
+  return [a, b];
+}
+
+// Points = accuracy credit x speed factor. Partial credit for close answers and for tight ranges.
+function scoreAnswer(target, lo, hi, rt) {
+  const speed = Math.min(1, Math.max(0, 1 - (rt - 500) / 4500));
+  let credit, hit;
+  if (lo === hi) {
+    const e = Math.abs(lo - target), tol = Math.max(2, Math.round(target * 0.15));
+    hit = e === 0;
+    credit = hit ? 1 : 0.6 * Math.max(0, 1 - e / tol);
+  } else {
+    const w = hi - lo + 1, tight = 1 / (1 + (w - 1) * 0.2);
+    hit = lo <= target && target <= hi && w <= RANGE_MAX_WIDTH;
+    if (w > RANGE_MAX_WIDTH) credit = 0;
+    else if (hit) credit = tight;
+    else { const d = target < lo ? lo - target : target - hi; credit = 0.3 * Math.max(0, 1 - d / 3) * tight; }
+  }
+  return { hit, points: Math.round(100 * credit * (0.4 + 0.6 * speed)) };
+}
+
+function submitAnswer(lo, hi) {
+  if (G.phase !== 'show' && G.phase !== 'hidden') return;
+  const t = G.trial;
+  if (!t.range && lo !== hi) { $('gHint').textContent = 'Just one number for this face.'; return; }
+  const rt = performance.now() - t.t0;
+  const res = scoreAnswer(t.target, lo, hi, rt);
+  G.round.results.push({ target: t.target, lo, hi, rt, hit: res.hit, points: res.points });
+  G.round.score += res.points;
+  G.round.i++;
+  gCancel();
+  G.phase = 'feedback';
+  $('gInput').disabled = true;
+  setRangeUI(false);
+  const said = lo === hi ? lo : lo + '–' + hi;
+  $('gInfo').innerHTML = (res.hit
+      ? `<div class="big good">✓ ${t.target} <span style="color:var(--dim)">+${res.points}</span></div>`
+      : `<div class="big bad">${t.target} <span style="color:var(--dim)">(you said ${said}) +${res.points}</span></div>`)
+    + ruleLines(t.face);
+  $('gHint').textContent = 'Enter to continue';
+  glanceRedraw();
+  updateStats();
+  checkUnlock(res.hit);
+  gLater(res.hit ? 900 : 1700, nextTrial);
+}
+
+// Introduce the next number once the recent hit rate is high enough.
+function checkUnlock(hit) {
+  G.recent.push(hit); if (G.recent.length > 6) G.recent.shift();
+  G.sinceUnlock++;
+  const hits = G.recent.filter(Boolean).length;
+  if (G.prog.unlocked < G.set.maxNumber && G.sinceUnlock >= 6 && hits >= 5) {
+    G.prog.unlocked++;
+    store.set('dots.glance.progress', G.prog);
+    G.pendingIntro = G.prog.unlocked;
+    G.recent = []; G.sinceUnlock = 0;
+  }
+}
+
+function showSummary() {
+  gCancel();
+  G.phase = 'summary';
+  const res = G.round.results, n = res.length || 1;
+  const acc = Math.round(100 * res.filter(r => r.hit).length / n);
+  const avg = res.reduce((s, r) => s + r.rt, 0) / n / 1000;
+  const newBest = G.round.score > G.best.score;
+  if (newBest) G.best.score = G.round.score;
+  G.best.accuracy = Math.max(G.best.accuracy, acc);
+  store.set('dots.glance.best', G.best);
+  $('sumStats').innerHTML = `
+    <span>Score</span><span>${G.round.score}${newBest ? ' <span class="good">new best</span>' : ''}</span>
+    <span>Accuracy</span><span>${acc}%</span>
+    <span>Average response</span><span>${avg.toFixed(2)} s</span>
+    <span>Numbers unlocked</span><span>1–${G.prog.unlocked}</span>
+    <span>Best score</span><span>${G.best.score}</span>`;
+  const miss = {};
+  for (const r of res) if (!r.hit) miss[r.target] = (miss[r.target] || 0) + 1;
+  const top = Object.entries(miss).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4);
+  const box = $('sumMissed');
+  box.innerHTML = '';
+  $('sumMissedLbl').textContent = top.length ? 'Missed most' : 'No misses this round.';
+  for (const [num, c] of top) {
+    const d = document.createElement('div');
+    d.appendChild(miniFace(+num, 56));
+    d.appendChild(document.createTextNode(`${num} · ${c}×`));
+    box.appendChild(d);
+  }
+  $('gSummary').classList.remove('hidden');
+  updateStats();
+}
+
+function focusInput() { if (!$('gInput').disabled) $('gInput').focus({ preventScroll: true }); }
+
+function glanceKey(e) {
+  if (!$('gSettings').classList.contains('hidden')) { if (e.key === 'Escape') toggleSettings(false); return; }
+  if (e.key === 'Escape') { showScreen('title'); return; }
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  if (G.phase === 'summary') return glanceStart();
+  if (G.phase === 'intro') { G.pendingIntro = null; return nextTrial(); }
+  if (G.phase === 'feedback') return nextTrial();
+  if (G.phase === 'show' || G.phase === 'hidden') {
+    const a = parseAnswer($('gInput').value);
+    if (!a) { $('gHint').textContent = G.trial.range ? 'Type a number or range like 18-22.' : 'Type a number.'; return; }
+    submitAnswer(a[0], a[1]);
+  }
+}
+
+function buildSettings() {
+  const p = $('gSettings');
+  p.innerHTML = '<h3>Settings</h3><h4>Both modes · summing past 30</h4>';
+  const box = document.createElement('div');
+  box.className = 'styles';
+  for (const st of ['dice', 'mega', 'color']) {
+    const b = document.createElement('button');
+    b.className = 'styleopt' + (st === bigStyle ? ' on' : '');
+    b.appendChild(withStyle(st, () => miniFace(100, 40)));
+    const t = document.createElement('div');
+    t.innerHTML = `${STYLE_NAMES[st]} <small>100 = ${withStyle(st, () => buildFace(100).sum)} · ${STYLE_HELP[st]}</small>`;
+    b.appendChild(t);
+    b.onclick = () => { chooseStyle(st); buildSettings(); };
+    box.appendChild(b);
+  }
+  p.appendChild(box);
+  const h = document.createElement('h4'); h.textContent = 'Glance'; p.appendChild(h);
+  for (const c of G_CONTROLS) {
+    const d = document.createElement('div');
+    d.className = 'ctl';
+    if (c.bool) {
+      d.innerHTML = `<label><span>${c.label}</span><input type="checkbox"></label>`;
+      const cb = d.querySelector('input');
+      cb.checked = !!G.set[c.key];
+      cb.onchange = () => { G.set[c.key] = cb.checked; saveSettings(); };
+    } else {
+      d.innerHTML = `<label><span>${c.toggle ? '<input type="checkbox"> ' : ''}${c.label}</span><span class="val"></span></label>
+        <input type="range" min="${c.min}" max="${c.max}" step="${c.step}">`;
+      const rg = d.querySelector('input[type=range]'), val = d.querySelector('.val');
+      rg.value = G.set[c.key]; val.textContent = c.fmt(G.set[c.key]);
+      rg.oninput = () => { G.set[c.key] = +rg.value; val.textContent = c.fmt(+rg.value); saveSettings(); };
+      if (c.toggle) {
+        const cb = d.querySelector('input[type=checkbox]');
+        cb.checked = !!G.set[c.toggle];
+        rg.disabled = !cb.checked;
+        cb.onchange = () => { G.set[c.toggle] = cb.checked; rg.disabled = !cb.checked; saveSettings(); };
+      }
+    }
+    p.appendChild(d);
+  }
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = '<button id="gReset">Reset Glance progress</button><button id="gClose">Close</button>';
+  p.appendChild(row);
+  // Drift section (kept in sync with the small panel inside Drift)
+  const dh = document.createElement('h4'); dh.textContent = 'Drift'; p.insertBefore(dh, row);
+  const dd = document.createElement('div');
+  dd.innerHTML = `<div class="ctl"><label><span>Pace (seconds per number)</span><span class="val">${D.set.pace}s</span></label>
+      <input type="range" min="2" max="20" step="0.5" value="${D.set.pace}"></div>
+    <div class="ctl"><label><span>Breathing cue</span><input type="checkbox" ${D.set.breathe ? 'checked' : ''}></label></div>
+    <div class="ctl"><label><span>Show number and sum</span><input type="checkbox" ${D.set.labels ? 'checked' : ''}></label></div>`;
+  p.insertBefore(dd, row);
+  const [pr, bc, lc] = dd.querySelectorAll('input');
+  pr.oninput = () => { D.set.pace = +pr.value; dd.querySelector('.val').textContent = D.set.pace + 's'; syncDriftUI(); saveDrift(); };
+  bc.onchange = () => { D.set.breathe = bc.checked; syncDriftUI(); saveDrift(); };
+  lc.onchange = () => { D.set.labels = lc.checked; syncDriftUI(); saveDrift(); };
+  $('gReset').onclick = () => {
+    G.prog = { unlocked: 6 }; G.best = { score: 0, accuracy: 0 };
+    store.set('dots.glance.progress', G.prog); store.set('dots.glance.best', G.best);
+    G.pendingIntro = null; updateStats();
+  };
+  $('gClose').onclick = () => toggleSettings(false);
+}
+function saveSettings() { store.set('dots.glance.settings.v2', G.set); }
+
+function syncDriftUI() {
+  $('dPace').value = D.set.pace; $('dPaceVal').textContent = D.set.pace + 's';
+  $('dBreathe').checked = D.set.breathe; $('dLabels').checked = D.set.labels; $('dStyle').value = D.set.style || 'dice';
+}
+
+function chooseStyle(st) {
+  D.set.style = st; saveDrift();
+  $('dStyle').value = st;
+  setBigStyle(st, screen === 'drift');
+}
+
+function toggleSettings(open) {
+  const p = $('gSettings');
+  if (open == null) open = p.classList.contains('hidden');
+  if (screen !== 'glance') { if (open) { buildSettings(); p.classList.remove('hidden'); } else p.classList.add('hidden'); return; }
+  if (open) {
+    // Pause: abandon the current (unscored) trial.
+    gCancel();
+    G.wasPlaying = G.phase === 'fix' || G.phase === 'show' || G.phase === 'hidden';
+    if (G.wasPlaying) { G.phase = 'idle'; glanceRedraw(); }
+    buildSettings();
+    p.classList.remove('hidden');
+  } else {
+    p.classList.add('hidden');
+    G.prog.unlocked = Math.min(G.prog.unlocked, G.set.maxNumber);
+    if (G.wasPlaying && G.phase === 'idle') nextTrial();
+    else if (G.phase === 'feedback') nextTrial();
+    G.wasPlaying = false;
+    updateStats(); focusInput();
+  }
+}
+
+/* =====================================================================
+ * 6. DRIFT  —  slow wind-down toy. No score, no input needed.
+ * ===================================================================== */
+const D = {
+  set: store.get('dots.drift', { pace: 6, breathe: true, labels: true, style: 'dice' }),
+  on: false, n: 1, cur: null, prev: null, trans: null, t: 0, paused: false,
+  last: 0, bp: 0, breathAmp: 0, pauseA: 0, enter: 0, w: 0, h: 0, ctx: null, glow: null,
+};
+const DRIFT_COL = { bg: '#0a0c10', body: '#10131a', edge: '#181c24', dot: 'rgba(146,163,186,0.82)', megaDot: 'rgba(214,172,112,0.85)', label: '120,134,155' };
+
+function makeGlowSprite() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(150,180,220,0.30)'); gr.addColorStop(0.45, 'rgba(150,180,220,0.10)'); gr.addColorStop(1, 'rgba(150,180,220,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return c;
+}
+
+const ease = x => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
+
+// Pair old dots with new dots so the total squared travel is as small as possible
+// (optimal assignment, so paths don't cross). Staying on the same die is strongly preferred.
+// Very large faces fall back to a quick nearest-first pairing.
+function matchDots(A, B) {
+  const usedA = new Uint8Array(A.length), mapB = new Int32Array(B.length).fill(-1);
+  const cost = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.d !== b.d ? 4 : 0);
+  if (A.length * B.length <= 260 * 260) {
+    // Hungarian algorithm on the smaller side as rows.
+    const swap = A.length > B.length, R = swap ? B : A, C = swap ? A : B, n = R.length, m = C.length;
+    const u = new Float64Array(n + 1), v = new Float64Array(m + 1), p = new Int32Array(m + 1), way = new Int32Array(m + 1);
+    for (let i = 1; i <= n; i++) {
+      p[0] = i; let j0 = 0;
+      const minv = new Float64Array(m + 1).fill(Infinity), used = new Uint8Array(m + 1);
+      do {
+        used[j0] = 1; const i0 = p[j0]; let delta = Infinity, j1 = 0;
+        for (let j = 1; j <= m; j++) if (!used[j]) {
+          const cur = cost(R[i0 - 1], C[j - 1]) - u[i0] - v[j];
+          if (cur < minv[j]) { minv[j] = cur; way[j] = j0; }
+          if (minv[j] < delta) { delta = minv[j]; j1 = j; }
+        }
+        for (let j = 0; j <= m; j++) if (used[j]) { u[p[j]] += delta; v[j] -= delta; } else minv[j] -= delta;
+        j0 = j1;
+      } while (p[j0] !== 0);
+      do { const j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
+    }
+    for (let j = 1; j <= m; j++) if (p[j]) {
+      const r = p[j] - 1, c = j - 1;
+      const ai = swap ? c : r, bi = swap ? r : c;
+      usedA[ai] = 1; mapB[bi] = ai;
+    }
+    return { mapB, usedA };
+  }
+  const di = [], ai = [], bi = [];
+  for (let i = 0; i < A.length; i++) for (let j = 0; j < B.length; j++) {
+    const d = cost(A[i], B[j]);
+    if (d < 0.03) { di.push(d); ai.push(i); bi.push(j); }
+  }
+  const idx = Array.from(di.keys()).sort((p, q) => di[p] - di[q]);
+  for (const k of idx) { const i = ai[k], j = bi[k]; if (!usedA[i] && mapB[j] < 0) { usedA[i] = 1; mapB[j] = i; } }
+  return { mapB, usedA };
+}
+
+// Positions of a face's dice and dots in drift units (1 = min(screen width, height)), centered on 0,0.
+function driftGeom(F) {
+  const U = Math.min(D.w, D.h) || 1;
+  // Reserve slots in steps (1, 2, 4, 6, 9, 12, 16...) so dice keep their size while more are added.
+  const k = F.dice.length;
+  let slots = 1;
+  for (let r = 1; slots < k; r++) { if (r * r >= k) { slots = r * r; break; } if (r * (r + 1) >= k) { slots = r * (r + 1); break; } }
+  const L = diceLayout(k, D.w * 0.92 / U, 0.55, slots);
+  const pip = L.s * LOOK.PIP_AREA;
+  return {
+    dice: L.pos.map(p => ({ x: p[0], y: p[1], s: L.s })),
+    dots: F.dots.map(d => ({ x: L.pos[d.d][0] + (d.x - .5) * pip, y: L.pos[d.d][1] + (d.y - .5) * pip, w: d.w, d: d.d, s: L.s })),
+    r: dotFrac(F) * pip,
+  };
+}
+
+function makeTrans(A, B) {
+  const items = [], dice = [], gb = driftGeom(B), ga = A ? driftGeom(A) : null;
+  if (!A) {
+    for (const d of gb.dots) items.push({ x0: d.x, y0: d.y, x1: d.x, y1: d.y, a0: 0, a1: 1 });
+    for (const d of gb.dice) dice.push({ x0: d.x, y0: d.y, s0: d.s, x1: d.x, y1: d.y, s1: d.s, a0: 1, a1: 1 });
+  } else {
+    const { mapB, usedA } = matchDots(ga.dots, gb.dots);
+    gb.dots.forEach((d, j) => {
+      const i = mapB[j];
+      const o = i >= 0 ? ga.dots[i] : null;
+      // A dot that would travel far across its die dissolves out and back in instead of sliding.
+      // (Measured within each die, so a die that slides over carries its dots smoothly.)
+      let far = false;
+      if (o) {
+        const da = ga.dice[o.d], db = gb.dice[d.d];
+        far = o.d !== d.d || Math.hypot((o.x - da.x) / da.s - (d.x - db.x) / db.s, (o.y - da.y) / da.s - (d.y - db.y) / db.s) > 0.45;
+      }
+      if (far) {
+        items.push({ x0: o.x, y0: o.y, x1: o.x, y1: o.y, a0: 1, a1: 0, w: o.w });
+        items.push({ x0: d.x, y0: d.y, x1: d.x, y1: d.y, a0: 0, a1: 1, w: d.w });
+      } else if (o) items.push({ x0: o.x, y0: o.y, x1: d.x, y1: d.y, a0: o.w === d.w ? 1 : 0, a1: 1, w: d.w });
+      else items.push({ x0: d.x, y0: d.y, x1: d.x, y1: d.y, a0: 0, a1: 1, w: d.w });  // added dot fades in
+    });
+    // Leftover old dots: slide into the nearest mega dot (absorbed) or just fade.
+    const megas = gb.dots.filter(d => d.w > 1);
+    ga.dots.forEach((d, i) => {
+      if (usedA[i]) return;
+      let t = d, bd = Infinity;
+      for (const m of megas) { const dd = Math.hypot(m.x - d.x, m.y - d.y); if (dd < bd) { bd = dd; t = m; } }
+      items.push({ x0: d.x, y0: d.y, x1: t.x, y1: t.y, a0: 1, a1: 0, w: d.w });
+    });
+    // dice slide and resize by position in the list; a new die fades in where it will sit
+    for (let k = 0; k < Math.max(ga.dice.length, gb.dice.length); k++) {
+      const a = ga.dice[k], b = gb.dice[k];
+      if (a && b) dice.push({ x0: a.x, y0: a.y, s0: a.s, x1: b.x, y1: b.y, s1: b.s, a0: 1, a1: 1 });
+      else if (b) dice.push({ x0: b.x, y0: b.y, s0: b.s, x1: b.x, y1: b.y, s1: b.s, a0: 0, a1: 1 });
+      else dice.push({ x0: a.x, y0: a.y, s0: a.s, x1: a.x, y1: a.y, s1: a.s, a0: 1, a1: 0 });
+    }
+  }
+  return { items, dice, r0: ga ? ga.r : gb.r, r1: gb.r, dur: Math.min(D.set.pace * 0.7, 5) };
+}
+
+function driftLayout() {
+  D.w = innerWidth; D.h = innerHeight;
+  D.ctx = fitCanvas($('dCanvas'), D.w, D.h);
+  if (D.cur) D.trans = makeTrans(D.prev, D.cur);   // re-fit dice to the new screen size
+}
+
+function driftStart() {
+  if (!D.glow) D.glow = makeGlowSprite();
+  D.n = 1; D.prev = null; D.cur = null;
+  driftLayout();
+  D.cur = buildFace(1); D.trans = makeTrans(null, D.cur);
+  D.t = 0; D.bp = 0; D.paused = false; D.pauseA = 0; D.enter = 0;
+  D.breathAmp = D.set.breathe ? 1 : 0;
+  $('dPace').value = D.set.pace; $('dPaceVal').textContent = D.set.pace + 's';
+  $('dBreathe').checked = D.set.breathe; $('dLabels').checked = D.set.labels;
+  $('dStyle').value = D.set.style || 'dice'; setBigStyle(D.set.style || 'dice', false);
+  D.on = true; D.last = performance.now();
+  requestAnimationFrame(driftFrame);
+}
+
+function driftAdvance() {
+  D.prev = D.cur;
+  D.n++;
+  D.cur = buildFace(D.n);
+  D.trans = makeTrans(D.prev, D.cur);
+}
+
+function driftFrame(now) {
+  if (!D.on) return;
+  const dt = Math.min(0.1, (now - D.last) / 1000);
+  D.last = now;
+  const k = Math.min(1, dt * 1.5);
+  if (!D.paused) {
+    D.t += dt;
+    D.bp = (D.bp + dt / D.set.pace) % 1;
+    if (D.t >= D.set.pace) { D.t -= D.set.pace; driftAdvance(); }
+  }
+  D.pauseA += ((D.paused ? 1 : 0) - D.pauseA) * k;
+  D.breathAmp += ((D.set.breathe ? 1 : 0) - D.breathAmp) * Math.min(1, dt * 0.8);
+  D.enter = Math.min(1, D.enter + dt / 2.5);
+  driftDraw();
+  requestAnimationFrame(driftFrame);
+}
+
+function driftDraw() {
+  const ctx = D.ctx, W = D.w, H = D.h, tr = D.trans;
+  ctx.fillStyle = DRIFT_COL.bg; ctx.fillRect(0, 0, W, H);
+  const U = Math.min(W, H), size = U * 0.55, cx = W / 2, cy = H / 2 - U * 0.04;
+  const breath = 1 + 0.04 * D.breathAmp * (0.5 - 0.5 * Math.cos(2 * Math.PI * D.bp));
+  const e = ease(D.t / tr.dur);
+  const fadeE = ease((D.t / tr.dur - 0.35) / 0.65);
+  const mix = (it, a, b) => it[a] + (it[b] - it[a]) * e;
+  const alphaOf = it => it.a0 === it.a1 ? it.a1 : (it.a1 > it.a0 ? fadeE : 1 - e);
+
+  ctx.save();
+  ctx.globalAlpha = ease(D.enter);
+  const base = ctx.globalAlpha;
+  ctx.translate(cx, cy); ctx.scale(breath * U, breath * U);
+  for (const d of tr.dice) {
+    const a = alphaOf(d);
+    if (a <= 0.001) continue;
+    ctx.globalAlpha = base * a;
+    ctx.save(); ctx.translate(mix(d, 'x0', 'x1'), mix(d, 'y0', 'y1'));
+    drawDieBody(ctx, mix(d, 's0', 's1'), { body: DRIFT_COL.body, edge: DRIFT_COL.edge }, 1 / U);
+    ctx.restore();
+  }
+  const r = Math.max(1.2 / U, tr.r0 + (tr.r1 - tr.r0) * e), gr = r * 3.4;
+  for (const it of tr.items) {
+    const a = alphaOf(it);
+    if (a <= 0.001) continue;
+    const x = mix(it, 'x0', 'x1'), y = mix(it, 'y0', 'y1');
+    ctx.globalAlpha = base * a;
+    ctx.drawImage(D.glow, x - gr, y - gr, gr * 2, gr * 2);
+    const mega = it.w > 1 && bigStyle !== 'dice';
+    ctx.fillStyle = mega && bigStyle === 'color' ? DRIFT_COL.megaDot : DRIFT_COL.dot;
+    dot(ctx, x, y, r);
+    if (mega && bigStyle === 'mega') {
+      ctx.strokeStyle = DRIFT_COL.dot; ctx.lineWidth = r * 0.32;
+      ctx.beginPath(); ctx.arc(x, y, r * 1.65, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  // dim labels: number + rule, cross-fading
+  if (D.set.labels) {
+    const ly = cy + size * 0.5 * breath + Math.min(W, H) * 0.08;
+    const fs = Math.max(14, Math.min(W, H) * 0.045);
+    const drawLabel = (face, a) => {
+      if (a <= 0.01 || !face) return;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = `rgba(${DRIFT_COL.label},${0.85 * a * ease(D.enter)})`;
+      ctx.font = `300 ${fs}px system-ui, sans-serif`;
+      ctx.fillText(face.n, cx, ly);
+      ctx.fillStyle = `rgba(${DRIFT_COL.label},${0.6 * a * ease(D.enter)})`;
+      ctx.font = `${Math.max(11, fs * 0.42)}px ui-monospace, Menlo, monospace`;
+      ctx.fillText(face.sum ? '= ' + face.sum : face.rule, cx, ly + fs * 0.85);
+    };
+    drawLabel(D.prev, 1 - ease(D.t / (tr.dur * 0.5)));
+    drawLabel(D.cur, ease((D.t - tr.dur * 0.3) / (tr.dur * 0.7)));
+  }
+
+  if (D.pauseA > 0.01) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = `rgba(${DRIFT_COL.label},${0.7 * D.pauseA})`;
+    ctx.font = '13px system-ui, sans-serif';
+    ctx.fillText('paused · tap to continue', W / 2, Math.min(H - 60, H * 0.93));
+  }
+}
+
+function saveDrift() { store.set('dots.drift', D.set); }
+
+/* =====================================================================
+ * 7. GALLERY  —  every face 1..30 with the rule that built it.
+ * ===================================================================== */
+function buildGallery() {
+  const grid = $('galGrid');
+  grid.innerHTML = '';
+  let errs = 0;
+  for (let n = 1; n <= 30; n++) {
+    const f = buildFace(n);
+    const cell = document.createElement('div');
+    cell.className = 'gcell' + (f.error ? ' bad' : '') + (f.dice.length > 1 ? ' wide' : '');
+    cell.appendChild(miniFace(n, 124));
+    const lbl = document.createElement('div');
+    lbl.className = 'lbl';
+    lbl.innerHTML = `<b>${n}</b> = <span class="mono">${f.rule}</span>${f.auto ? ' <span style="color:var(--dim)">(auto)</span>' : ''}`
+      + (f.sum ? `<div class="sumline">${n} = ${f.sum}</div>` : '');
+    cell.appendChild(lbl);
+    if (f.error) { errs++; const e = document.createElement('div'); e.className = 'err'; e.textContent = f.error; cell.appendChild(e); }
+    grid.appendChild(cell);
+  }
+  // Past 30: the same numbers in each summing style.
+  const head = document.createElement('h3');
+  head.className = 'ghead';
+  head.innerHTML = `Past 30: three ways to sum <small>(current: ${STYLE_NAMES[bigStyle]}, change it in Settings)</small>`;
+  grid.appendChild(head);
+  for (const n of [40, 64, 100, 130]) for (const st of ['dice', 'mega', 'color']) {
+    const f = withStyle(st, () => buildFace(n));
+    const cell = document.createElement('div');
+    cell.className = 'gcell wide' + (f.error ? ' bad' : '');
+    cell.appendChild(withStyle(st, () => miniFace(n, 96)));
+    const lbl = document.createElement('div');
+    lbl.className = 'lbl';
+    lbl.innerHTML = `<b>${n}</b> · ${STYLE_NAMES[st]}<div class="sumline">${n} = ${f.sum}</div>`;
+    cell.appendChild(lbl);
+    if (f.error) { errs++; const e = document.createElement('div'); e.className = 'err'; e.textContent = f.error; cell.appendChild(e); }
+    grid.appendChild(cell);
+  }
+  $('galNote').innerHTML = 'Rules: <span class="mono">die(n) · grid(rows,cols) · center(F) · pair(A,B) · stack(A,B) · quad(A,B,C,D) · minus(F,corner)</span>. '
+    + 'Edit the <span class="mono">RULES</span> block at the top of the script and reload.'
+    + (errs ? ` <span class="bad">${errs} rule${errs > 1 ? 's' : ''} need fixing.</span>` : '');
+}
+
+/* =====================================================================
+ * 8. UI  —  screens, title, input wiring.
+ * ===================================================================== */
+let screen = 'title';
+
+function showScreen(name) {
+  // leave current
+  gCancel(); D.on = false;
+  $('gSettings').classList.add('hidden');
+  for (const id of ['title', 'glance', 'drift', 'gallery']) $(id).classList.toggle('hidden', id !== name);
+  screen = name;
+  if (name === 'title') drawTitle();
+  if (name === 'glance') glanceStart();
+  if (name === 'drift') driftStart();
+  if (name === 'gallery') buildGallery();
+}
+
+function drawTitle() {
+  const cv = $('titleDice'), w = Math.min(300, innerWidth - 32), h = w / 3;
+  const ctx = fitCanvas(cv, w, h);
+  [6, 7, 13].forEach((n, i) => drawFace(ctx, buildFace(n), w / 6 + i * w / 3, h / 2, h * 0.8, { rot: (i - 1) * 0.12 }));
+  $('titleBest').textContent = G.best.score ? `Glance best: ${G.best.score} · numbers 1–${G.prog.unlocked}` : '';
+}
+
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => showScreen(b.dataset.go));
+$('gBack').onclick = () => showScreen('title');
+$('galBack').onclick = () => showScreen('title');
+$('dBackBtn').onclick = () => showScreen('title');
+$('gGear').onclick = () => toggleSettings();
+$('titleSettings').onclick = () => toggleSettings(true);
+$('sumAgain').onclick = () => glanceStart();
+$('sumTitle').onclick = () => showScreen('title');
+$('gCanvas').onclick = focusInput;
+
+// Drift: tap anywhere to pause; the dim controls don't count.
+$('drift').addEventListener('click', e => { if (!e.target.closest('.dctl')) D.paused = !D.paused; });
+$('dPace').oninput = e => { D.set.pace = +e.target.value; $('dPaceVal').textContent = D.set.pace + 's'; saveDrift(); };
+$('dBreathe').onchange = e => { D.set.breathe = e.target.checked; saveDrift(); };
+$('dLabels').onchange = e => { D.set.labels = e.target.checked; saveDrift(); };
+$('dStyle').onchange = e => chooseStyle(e.target.value);
+
+// Switch how Drift shows numbers past 30; morphs the current face into its new form.
+function setBigStyle(st, morph) {
+  bigStyle = st;
+  if (morph && D.cur) { const old = D.cur; D.cur = buildFace(D.n); D.prev = old; D.trans = makeTrans(old, D.cur); D.t = 0; }
+}
+// Step through numbers quickly (arrow keys) to explore the big range.
+function driftStep(dir) {
+  if (dir < 0 && D.n <= 1) return;
+  const old = D.cur;
+  D.n += dir; D.cur = buildFace(D.n); D.prev = old; D.trans = makeTrans(old, D.cur); D.t = 0;
+}
+
+document.addEventListener('keydown', e => {
+  if (!$('gSettings').classList.contains('hidden') && screen !== 'glance') { if (e.key === 'Escape') toggleSettings(false); return; }
+  if (screen === 'title') {
+    if (e.key === '4' || e.key.toLowerCase() === 's') { toggleSettings(true); return; }
+    const map = { '1': 'glance', g: 'glance', '2': 'drift', d: 'drift', '3': 'gallery', l: 'gallery' };
+    if (map[e.key.toLowerCase()]) showScreen(map[e.key.toLowerCase()]);
+  } else if (screen === 'glance') glanceKey(e);
+  else if (screen === 'drift') {
+    if (e.key === 'Escape') showScreen('title');
+    if (e.key === ' ') { e.preventDefault(); D.paused = !D.paused; }
+    if (e.key === 'ArrowRight') driftStep(+1);
+    if (e.key === 'ArrowLeft') driftStep(-1);
+    if (e.key === 'ArrowUp') driftStep(+10);
+    if (e.key === 'ArrowDown') driftStep(-Math.min(10, D.n - 1));
+  } else if (screen === 'gallery' && e.key === 'Escape') showScreen('title');
+});
+
+addEventListener('resize', () => {
+  if (screen === 'glance') glanceLayout();
+  if (screen === 'drift') driftLayout();
+  if (screen === 'title') drawTitle();
+});
+
+bigStyle = D.set.style || 'dice';
+showScreen('title');
+</script>
+</body>
+</html>
