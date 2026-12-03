@@ -4,7 +4,7 @@
 
 **Read numbers as dice faces that grow by rules.**
 
-`dots` is a small browser toy built around one idea: numbers above six can be drawn as extensions of dice faces you already know, so you read them by breaking them into familiar pieces instead of counting dot by dot. Seven is a six with a dot in the middle. Thirteen is two sixes with a dot between them. Twenty-one is a full die of sixteen next to a five.
+Dots is a small browser toy built around an idea of counting dots formed like die faces. Everyone can read a die at a glance: you never count the pips on a 5. Dots keeps going past 6 by building each bigger number out of faces you already know. Seven is a six with a dot in the middle. Thirteen is two sixes with a dot between them. Sixteen fills a whole die, and twenty-one is that full die next to a five. Instead of counting dot by dot, you read the groups and add them up.
 
 The project has two modes that share this "dot grammar":
 
